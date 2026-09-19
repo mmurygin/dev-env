@@ -52,8 +52,8 @@
     #   tags: helmfile
 
     # devops
-    # - role: vagrant
-    #   tags: vagrant
+    - role: vagrant
+      tags: vagrant
     # - role: terraform
     #   tags: terraform
     # - role: vault
