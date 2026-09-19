@@ -1,28 +1,30 @@
-- name: install qemu-kvm dependencies
+- name: install kvm and libvirt packages
   apt:
     name: "{{ packages }}"
     state: present
+    update_cache: true
+    cache_valid_time: 3600
   vars:
     packages:
-      - qemu-kvm
+      - qemu-system-x86
+      - qemu-utils
       - libvirt-daemon-system
       - libvirt-clients
-      - bridge-utils
+      - virtinst
       - virt-manager
-      - ebtables
       - dnsmasq-base
   become: true
 
-- name: adding existing user "{{ ansible_user_id }}" to group "libvirt"
+- name: adding existing user "{{ ansible_user_id }}" to groups "libvirt" and "kvm"
   user:
     name: "{{ ansible_user_id }}"
     groups: libvirt,kvm
     append: true
   become: true
 
-- name: setup virsh autocomplete
-  get_url:
-    url: https://raw.githubusercontent.com/LuyaoHuang/virsh-bash-completion/master/virsh_bash_completion
-    dest: /etc/bash_completion.d/virsh_completion
-    mode: 0664
+- name: ensure libvirtd is enabled and running
+  systemd_service:
+    name: libvirtd
+    state: started
+    enabled: true
   become: true

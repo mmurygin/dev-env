@@ -35,8 +35,8 @@
     # virtualization
     - role: docker
       tags: docker
-    # - role: kvm
-    #   tags: kvm
+    - role: kvm
+      tags: kvm
     # - role: virtualbox
     #   tags: virtualbox
 
