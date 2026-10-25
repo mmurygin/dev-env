@@ -6,6 +6,20 @@
 " registers the completion autocmds.
 let g:ale_completion_enabled = 1
 
+" The cursor settings below have the same constraint: ale#events#Init() decides
+" at load time which CursorMoved autocmds to register, so setting them after
+" plug#end() leaves the message under the cursor refreshing only on the next
+" lint run instead of on every cursor move.
+"
+" Full messages go to a floating popup (g:ale_cursor_detail, configured in the
+" ALE section further down). Virtual text stays as the short end-of-line hint;
+" set it to 'disabled' to drop it entirely. The truncated command-line echo is
+" off, so vim-go's g:go_auto_type_info keeps the command line to itself.
+let g:ale_cursor_detail = 1
+let g:ale_echo_cursor = 0
+let g:ale_virtualtext_cursor = 'current'
+let g:ale_close_preview_on_insert = 1
+
 call plug#begin()
 
 " Usefull utils
@@ -236,13 +250,19 @@ highlight ALEWarningSign ctermfg=yellow ctermbg=none
 " Enable highlighting for errors and warnings
 let g:ale_set_highlights = 1
 
-" Set virtual text format
-let g:ale_virtualtext_cursor = 1
+" Set virtual text format (g:ale_virtualtext_cursor lives at the top of this
+" file, it has to be set before ALE loads)
 let g:ale_virtualtext_prefix = '❯ '
 
-" Configure hover behavior
+" Show the full problem message in a floating popup at the cursor. Virtual text
+" is clipped at the window edge, so the popup is the only place a long
+" golangci-lint or gopls message is readable in full. g:ale_floating_preview
+" covers both :ALEDetail and hover output.
 let g:ale_hover_cursor = 1
-let g:ale_hover_to_floating_preview = 1
+let g:ale_floating_preview = 1
+let g:ale_floating_window_border = ['│', '─', '╭', '╮', '╯', '╰', '│', '─']
+" Wrap long messages instead of letting the popup stretch across the screen.
+let g:ale_floating_preview_popup_opts = {'maxwidth': 80}
 
 "------------------------------------------------------------
 " Golang Configs
@@ -428,6 +448,8 @@ let g:ale_lint_delay = 100
 nmap <silent> [e <Plug>(ale_previous_wrap)
 nmap <silent> ]e <Plug>(ale_next_wrap)
 nnoremap <leader>af :ALEFix<CR>
+" Re-open the popup for the problem under the cursor after it auto-closes
+nnoremap <leader>ad :ALEDetail<CR>
 
 " python3 << EOF
 " import os
