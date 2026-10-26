@@ -461,13 +461,6 @@ let g:ale_python_auto_virtualenv = 1
 " not change meaning when switching language.
 augroup python_lsp
   autocmd!
-  " Point manual completion at pyright. jedi used to set this from its
-  " after/ftplugin, which is gated on g:jedi#completions_enabled, so disabling
-  " jedi's completion left Vim's stock python3complete#Complete in place --
-  " it knows nothing about the buffer and answers 'Pattern not found'. ALE only
-  " swaps omnifunc transiently while serving its own automatic completion, so
-  " it has to be set here for <C-Space> and SuperTab's 'context' to work.
-  autocmd FileType python setlocal omnifunc=ale#completion#OmniFunc
   autocmd FileType python nmap <buffer> <leader>d  <Plug>(ale_go_to_definition)
   autocmd FileType python nmap <buffer> <leader>v  <Plug>(ale_go_to_definition_in_vsplit)
   autocmd FileType python nmap <buffer> <leader>r  <Plug>(ale_find_references)
