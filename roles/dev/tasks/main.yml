@@ -32,7 +32,6 @@
     - black
     - isort
     - mypy
-    - pyright
     - yamllint
 
 - name: install asg-grep

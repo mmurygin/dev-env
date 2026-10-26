@@ -370,36 +370,22 @@ au BufRead,BufNewFile *.gohtml set filetype=gohtmltmpl
 "------------------------------------------------------------
 " Autocompletion + snippets
 "------------------------------------------------------------
-" jedi-vim is kept for one job only: showing the argument list while you type.
-" ALE implements no LSP signatureHelp, so jedi is the only provider of that in
-" this setup. Everything else jedi can do (completion, go-to-definition,
-" references, rename, docs) now comes from pyright via ALE, mapped in the
-" Python section below.
-"
-" Mode 2 puts the signature on the command line. Mode 1 writes it into the
-" buffer instead -- one clobbered line per overload, concealed -- which is
-" unreadable on calls like defaultdict(), where typeshed has seven overloads.
-" jedi's own source calls that approach "reaaaaally a hack".
-let g:jedi#show_call_signatures = 2
-let g:jedi#completions_enabled = 0
+" jedi-vim configuration
+let g:jedi#completions_enabled = 1
+let g:jedi#popup_on_dot = 1
+let g:jedi#show_call_signatures = 1
 let g:jedi#use_tabs_not_buffers = 0
 
-" Command-line signatures are drawn on the last line, so the mode indicator has
-" to go or '-- INSERT --' sits on top of them.
-set noshowmode
+" jedi-vim shortcuts (defaults, listed for reference)
+" <leader>d - go to definition
+" <leader>g - go to assignment
+" <leader>r - rename (default)
+" <leader>n - show usages
+" K - show documentation
 
-" Unmap every jedi command. ALE owns navigation now, and jedi's buffer-local
-" maps would otherwise shadow the global <leader>g (fzf :Rg) and <leader>n
-" (:bnext) in Python buffers.
-let g:jedi#goto_command = ''
-let g:jedi#goto_assignments_command = ''
-let g:jedi#goto_stubs_command = ''
-let g:jedi#usages_command = ''
-let g:jedi#call_signatures_command = ''
-let g:jedi#completions_command = ''
-let g:jedi#rename_command = ''
-let g:jedi#rename_command_keep_name = ''
-let g:jedi#documentation_command = ''
+" Add gr as alias for rename
+let g:jedi#rename_command = '<leader>r'
+autocmd FileType python nmap <buffer> gr <leader>r
 
 " SuperTab configuration for completion
 " 'context' lets Tab use gopls omni-completion in Go files (and other LSP-backed
@@ -435,48 +421,11 @@ let g:ale_python_ruff_options = '--line-length=88'
 let g:ale_python_black_options = '--line-length=88'
 let g:ale_warn_about_trailing_whitespace = 0
 
-" Run linters with the project's virtualenv on PATH and VIRTUAL_ENV set, so
-" ruff and pyright see the same interpreter and dependencies the project uses.
-"
-" Deliberately not g:ale_python_auto_uv: that turns the command into
-" `uv run pyright-langserver`, which only works if pyright is a dependency of
-" the project being edited. Any repo with a uv.lock but no pyright dependency
-" (this one included) would fail to start the server.
-let g:ale_python_auto_virtualenv = 1
-
-" pyright is the Python language server, installed globally via pipx by the dev
-" role. ALE looks inside the project virtualenv first and falls back to the one
-" on PATH, so no executable override is needed.
-"
-" pyright is listed as a linter because that is how ALE connects an LSP server,
-" but it will never report a diagnostic: it only speaks the pull model and
-" advertises textDocument/diagnostic through client/registerCapability, which
-" ALE does not implement (it reads pull_model from the initialize result only,
-" see autoload/ale/lsp.vim). So mypy stays on for type errors and ruff for
-" lint, while pyright supplies hover, go-to-definition, references, rename,
-" code actions and completion. Nothing reports twice.
-"
-" These mirror the Go mappings above on purpose -- <leader>d definition,
-" <leader>r references, gr rename, <leader>v vertical split -- so the keys do
-" not change meaning when switching language.
-augroup python_lsp
-  autocmd!
-  autocmd FileType python nmap <buffer> <leader>d  <Plug>(ale_go_to_definition)
-  autocmd FileType python nmap <buffer> <leader>v  <Plug>(ale_go_to_definition_in_vsplit)
-  autocmd FileType python nmap <buffer> <leader>r  <Plug>(ale_find_references)
-  autocmd FileType python nmap <buffer> gr         <Plug>(ale_rename)
-  autocmd FileType python nmap <buffer> K          <Plug>(ale_hover)
-  " Grouped under the <leader>a ALE prefix (af fix, ad detail) rather than
-  " <leader>ca, which would leave <leader>c (:cclose) waiting on timeoutlen.
-  autocmd FileType python nmap <buffer> <leader>ac <Plug>(ale_code_action)
-  autocmd FileType python nmap <buffer> <leader>ao :ALEOrganizeImports<CR>
-augroup END
-
 
 let g:ale_linters = {
 \   'go': ['golangci-lint', 'gopls'],
 \   'java': ['eclipselsp'],
-\   'python': ['ruff', 'mypy', 'pyright'],
+\   'python': ['ruff', 'mypy'],
 \   'sh': ['shellcheck'],
 \   'bash': ['shellcheck'],
 \   'yaml': ['yamllint'],
