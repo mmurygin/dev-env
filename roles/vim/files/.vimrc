@@ -373,8 +373,20 @@ au BufRead,BufNewFile *.gohtml set filetype=gohtmltmpl
 " jedi-vim configuration
 let g:jedi#completions_enabled = 1
 let g:jedi#popup_on_dot = 1
-let g:jedi#show_call_signatures = 1
 let g:jedi#use_tabs_not_buffers = 0
+
+" Neither of jedi's own display modes is readable on an overloaded call. Mode 1
+" writes each signature into the buffer line above the call, overwriting the
+" code already there -- jedi_vim.py admits it: "call signatures are
+" unfortunately written to the buffer", "reaaaaally a hack". Mode 2 puts one
+" line on the command line and ellipsises everything past &columns.
+" defaultdict() resolves to seven overloads of ~110 characters, so mode 1
+" clobbers seven lines and mode 2 shows almost nothing.
+"
+" 0 stops jedi#configure_call_signatures() from being called at all (see
+" ftplugin/python/jedi.vim), leaving the buffer alone. The signatures are
+" rendered in a popup further down instead.
+let g:jedi#show_call_signatures = 0
 
 " jedi-vim shortcuts (defaults, listed for reference)
 " <leader>d - go to definition
@@ -386,6 +398,126 @@ let g:jedi#use_tabs_not_buffers = 0
 " Add gr as alias for rename
 let g:jedi#rename_command = '<leader>r'
 autocmd FileType python nmap <buffer> gr <leader>r
+
+"------------------------------------------------------------
+" Python call signatures in a popup
+"------------------------------------------------------------
+" Replacement for g:jedi#show_call_signatures, see the note above. jedi returns
+" perfectly good data; only jedi-vim's two ways of displaying it are unusable,
+" so ask jedi directly and put the result in a popup that wraps.
+let s:jedi_sig_popup = 0
+
+" The parameter the cursor is currently inside of.
+highlight default link JediSignatureActive Todo
+
+" Signatures at the cursor as [[rendered signature, active parameter], ...].
+" The Python side is loaded on first use, so a Vim started on anything other
+" than Python does not pay for initialising the interpreter.
+function! s:JediSignatureLines() abort
+  if !exists('s:jedi_sig_python_loaded')
+    if !jedi#init_python()
+      return []
+    endif
+
+    python3 << trim ENDPY
+      import jedi_vim
+
+
+      def _jedi_signature_lines():
+          lines = []
+          seen = set()
+
+          for sig in jedi_vim.get_script().get_signatures(*jedi_vim.get_pos()):
+              # Descriptions look like `param name`, the same cleanup
+              # jedi_vim.show_call_signatures() does.
+              params = [p.description.replace('\n', '').replace('param ', '', 1)
+                        for p in sig.params]
+              text = '%s(%s)' % (sig.name, ', '.join(params))
+
+              # Overloads often render identically once annotations are
+              # stripped; showing the same line twice helps nobody.
+              if text in seen:
+                  continue
+
+              seen.add(text)
+              active = ''
+
+              if sig.index is not None and sig.index < len(params):
+                  active = params[sig.index]
+
+              lines.append([text, active])
+
+          return lines
+    ENDPY
+
+    let s:jedi_sig_python_loaded = 1
+  endif
+
+  return py3eval('_jedi_signature_lines()')
+endfunction
+
+function! s:JediSignatureClose() abort
+  if s:jedi_sig_popup
+    call popup_close(s:jedi_sig_popup)
+    let s:jedi_sig_popup = 0
+  endif
+endfunction
+
+function! s:JediSignatureShow() abort
+  let l:signatures = s:JediSignatureLines()
+
+  call s:JediSignatureClose()
+
+  if empty(l:signatures)
+    return
+  endif
+
+  " Anchored to the left edge rather than the cursor column: a popup starting
+  " at the cursor only gets &columns minus the indent to wrap in, and the extra
+  " wrapping makes it taller than the code it covers.
+  "
+  " Borderchars are popup_create's order (top, right, bottom, left, then the
+  " four corners), matching the ALE popups configured further up.
+  let s:jedi_sig_popup = popup_create(map(copy(l:signatures), 'v:val[0]'), {
+  \   'line': 'cursor+1',
+  \   'col': 1,
+  \   'wrap': v:true,
+  \   'maxwidth': max([20, &columns - 4]),
+  \   'maxheight': 12,
+  \   'padding': [0, 1, 0, 1],
+  \   'border': [],
+  \   'borderchars': ['─', '│', '─', '│', '╭', '╮', '╯', '╰'],
+  \   'zindex': 1000,
+  \})
+
+  " Highlight whichever parameter the cursor sits in. Overloads can disagree
+  " about what that is, so every candidate gets a match.
+  for l:active in uniq(sort(filter(map(copy(l:signatures), 'v:val[1]'), '!empty(v:val)')))
+    call win_execute(s:jedi_sig_popup,
+    \   'syntax match JediSignatureActive /\V' . escape(l:active, '\/') . '/')
+  endfor
+endfunction
+
+function! s:JediSignatureUpdate() abort
+  " The completion menu is drawn at the cursor too, and would be covered.
+  if mode() =~# '^i' && !pumvisible()
+    call s:JediSignatureShow()
+  endif
+endfunction
+
+" CursorHoldI fires 'updatetime' (300ms) after typing stops, which is also what
+" keeps jedi from being queried on every keystroke.
+function! s:JediSignatureInstall() abort
+  augroup jedi_signature_popup
+    autocmd! * <buffer>
+    autocmd CursorHoldI <buffer> call s:JediSignatureUpdate()
+    autocmd InsertLeave,BufLeave,WinLeave <buffer> call s:JediSignatureClose()
+  augroup END
+endfunction
+
+if has('popupwin')
+  autocmd FileType python call s:JediSignatureInstall()
+endif
 
 " SuperTab configuration for completion
 " 'context' lets Tab use gopls omni-completion in Go files (and other LSP-backed
